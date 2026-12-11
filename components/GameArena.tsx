@@ -12,7 +12,7 @@ interface GameArenaProps {
   onLaunch: (hit: boolean, bonus: boolean) => void;
 }
 
-const WORLD = 6000;
+const WORLD = 150000;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 type Control = "left" | "right" | "jump" | "sprint" | "fire";
 type State = { x: number; y: number; vy: number; enemy: number; enemyY: number; camera: number; moving: boolean; facing: number; enemyFacing: number; phase: number };
