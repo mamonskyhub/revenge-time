@@ -464,6 +464,7 @@ export default function Game() {
         reaction={reaction}
         combo={combo}
         onLaunch={handleLaunch}
+        onReload={reload}
       />
 
       {/* Footer */}

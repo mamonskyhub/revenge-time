@@ -2,13 +2,14 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUp, Zap, Crosshair } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Zap, Crosshair, RotateCw } from "lucide-react";
 
 interface GameArenaProps {
   ammo: number;
   isReloading: boolean;
   reaction: string;
   combo: number;
+  onReload: () => void;
   onLaunch: (hit: boolean, bonus: boolean) => void;
 }
 
@@ -20,7 +21,7 @@ type Shot = { id: number; x: number; y: number; end: number; endY: number; born:
 const initial: State = { x: 120, y: 0, vy: 0, enemy: 520, enemyY: 0, camera: 0, moving: false, facing: 1, enemyFacing: 1, phase: 0 };
 const keys: Record<string, Control> = { KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", KeyW: "jump", ArrowUp: "jump", ShiftLeft: "sprint", ShiftRight: "sprint", Space: "fire" };
 
-export default function GameArena({ ammo, isReloading, reaction, combo, onLaunch }: GameArenaProps) {
+export default function GameArena({ ammo, isReloading, reaction, combo, onLaunch, onReload }: GameArenaProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const width = useRef(800);
   const sim = useRef<State>({ ...initial });
@@ -98,7 +99,7 @@ export default function GameArena({ ammo, isReloading, reaction, combo, onLaunch
     return () => cancelAnimationFrame(raf);
   }, [active]);
   const ground = 56;
-  const zone = Math.min(5, Math.floor(view.x / 1200) + 1);
+  const zone = Math.min(5, Math.floor(view.x / (WORLD / 5)) + 1);
   const zones = ["GYM STREET", "DOWNTOWN", "CENTRAL PARK", "HIGHWAY", "FINAL DISTRICT"];
   const button = (c: Control, label: string, icon: React.ReactNode) => (
     <button type="button" aria-label={label} onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); held.current.add(`${e.pointerId}:${c}`); }} onPointerUp={e => held.current.delete(`${e.pointerId}:${c}`)} onPointerCancel={e => held.current.delete(`${e.pointerId}:${c}`)} onLostPointerCapture={e => held.current.delete(`${e.pointerId}:${c}`)} className={`flex min-h-12 min-w-12 touch-none select-none flex-col items-center justify-center rounded-xl border border-white/15 px-2 text-[10px] font-black active:scale-95 ${c === "fire" ? "bg-orange-600 px-4" : "bg-slate-800"}`}>
@@ -112,7 +113,7 @@ export default function GameArena({ ammo, isReloading, reaction, combo, onLaunch
         <div className="pointer-events-none absolute inset-0" style={{backgroundImage:"url('/images/city-arena.svg')",backgroundSize:"auto 100%",backgroundRepeat:"repeat-x",backgroundPosition:`${-view.camera * .55}px bottom`}} />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-b from-slate-800/70 to-slate-950" />
         <div className="absolute inset-x-0 bottom-8 border-t-2 border-dashed border-amber-200/35" style={{transform:`translateX(${-view.camera % 32}px)`,width:"calc(100% + 32px)"}} />
-        {zones.map((z,i) => <div key={z} className="pointer-events-none absolute bottom-24 rounded bg-slate-950/90 px-3 py-1 text-xs font-bold text-cyan-200" style={{left:i*1200+280-view.camera}}>{z}</div>)}
+        {zones.map((z,i) => <div key={z} className="pointer-events-none absolute bottom-24 rounded bg-slate-950/90 px-3 py-1 text-xs font-bold text-cyan-200" style={{left:i*(WORLD / 5)+280-view.camera}}>{z}</div>)}
         <div className="pointer-events-none absolute left-3 top-3 rounded-lg bg-black/70 px-3 py-2 text-xs"><b className="text-orange-300">CHASE THE CARTOON</b><p className="text-[10px] text-white/70">Keep up with the moving opponent</p></div>
         <div className="absolute right-3 top-3 h-9 w-28 rounded-lg border border-white/20 bg-black/70 p-2 sm:w-44"><div className="relative mt-2 h-1 rounded bg-slate-500"><span className="absolute -top-1 h-3 w-3 rounded-full bg-orange-400" style={{left:`${view.x/WORLD*100}%`}}/><span className="absolute -top-1 h-3 w-3 rounded-full bg-cyan-400" style={{left:`${view.enemy/WORLD*100}%`}}/></div></div>
         <div className="pointer-events-none absolute z-20 w-[116px] sm:w-[175px]" style={{left:view.x-view.camera,bottom:ground+view.y,transform:"translateX(-50%)"}}>
@@ -125,12 +126,12 @@ export default function GameArena({ ammo, isReloading, reaction, combo, onLaunch
         </div>
         {particles.map(p => { const f=clamp((now-p.born)/150,0,1); return <div key={p.id} className="pointer-events-none absolute z-30" style={{left:p.x+(p.end-p.x)*f-view.camera,bottom:ground+p.y+(p.endY-p.y)*f}}>{f<1?<span className="block h-1.5 w-5 rounded-full bg-yellow-300 shadow-[0_0_10px_#facc15]"/>:p.hit?<span className="whitespace-nowrap text-lg font-black text-yellow-300">+10</span>:null}</div>; })}
         {combo>=3 && <div className="absolute left-3 top-16 rounded bg-orange-950/90 px-2 py-1 text-xs font-black text-yellow-300">COMBO x{combo}</div>}
-        {(isReloading || ammo===0) && <div className="pointer-events-none absolute inset-x-0 bottom-2 z-40 text-center text-sm font-black text-orange-300">{isReloading?"RELOADING...":"OUT OF AMMO — R / RELOAD"}</div>}
+        {(isReloading || ammo===0) && <div role="status" className={`pointer-events-none absolute inset-x-0 top-1/3 z-40 text-center text-xl font-black drop-shadow-lg ${isReloading ? "text-amber-300" : "animate-pulse text-red-400"}`}>{isReloading ? "RELOADING..." : "PLEASE RELOAD!"}</div>}
         <div className="absolute bottom-1 right-2 text-[9px] font-bold text-white/50">{Math.round(view.x)} / {WORLD} · {Math.round(vw)} viewport</div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-900 p-2 text-white">
         <div className="flex gap-1.5">{button("left","LEFT",<ArrowLeft size={20}/>)}{button("right","RIGHT",<ArrowRight size={20}/>)}{button("sprint","RUN",<Zap size={20}/>)}</div>
-        <div className="flex gap-1.5">{button("jump","JUMP",<ArrowUp size={20}/>)}{button("fire","FIRE",<Crosshair size={20}/>)}</div>
+        <div className="flex gap-1.5">{button("jump","JUMP",<ArrowUp size={20}/>)}{button("fire","FIRE",<Crosshair size={20}/>)}<button type="button" onClick={onReload} disabled={isReloading || ammo >= 30} aria-label="Reload" className={`flex min-h-12 min-w-14 touch-manipulation flex-col items-center justify-center rounded-xl border border-white/20 px-2 text-[10px] font-black text-white active:scale-95 disabled:opacity-50 ${ammo === 0 && !isReloading ? "animate-pulse bg-red-600" : "bg-blue-600"}`}><RotateCw size={20} className={isReloading ? "animate-spin" : ""}/>{isReloading ? "WAIT" : "RELOAD"}</button></div>
       </div>
       <p className="text-center text-[10px] font-bold text-slate-400">A / D MOVE · W JUMP · SHIFT RUN · SPACE FIRE · R RELOAD</p>
     </section>
